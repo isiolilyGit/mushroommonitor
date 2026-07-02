@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "329682785039",
+    "project_id": "mushroom-monitor-77bd5",
+    "storage_bucket": "mushroom-monitor-77bd5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:329682785039:android:ebf4a85b1f4354ccd8247a",
+        "android_client_info": {
+          "package_name": "com.example.mushpi_hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDT1lDeKwFera_6DOq3uF3FdR4UP7Z5Xf0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

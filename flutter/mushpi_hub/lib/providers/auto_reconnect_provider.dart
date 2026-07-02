@@ -1,5 +1,7 @@
 // lib/providers/auto_reconnect_provider.dart
 
+// ignore_for_file: unused_field
+
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,11 +80,11 @@ class ReconnectionStatus {
 /// ```
 final autoReconnectServiceProvider = Provider<AutoReconnectService>((ref) {
   final service = AutoReconnectService(ref);
-  
+
   ref.onDispose(() {
     service.dispose();
   });
-  
+
   return service;
 });
 
@@ -126,12 +128,12 @@ class AutoReconnectService {
     try {
       final settingsDao = _ref.read(settingsDaoProvider);
       await settingsDao.setAutoReconnect(true);
-      
+
       developer.log(
         'Auto-reconnect enabled',
         name: 'mushpi.auto_reconnect',
       );
-      
+
       _updateStatus(state: ReconnectionState.idle);
     } catch (error, stackTrace) {
       developer.log(
@@ -149,15 +151,15 @@ class AutoReconnectService {
     try {
       final settingsDao = _ref.read(settingsDaoProvider);
       await settingsDao.setAutoReconnect(false);
-      
+
       // Cancel any pending reconnection
       _cancelReconnect();
-      
+
       developer.log(
         'Auto-reconnect disabled',
         name: 'mushpi.auto_reconnect',
       );
-      
+
       _updateStatus(state: ReconnectionState.disabled);
     } catch (error, stackTrace) {
       developer.log(
@@ -174,10 +176,11 @@ class AutoReconnectService {
   Future<bool> attemptReconnection() async {
     try {
       debugPrint('🔄 [AUTO-RECONNECT] Starting reconnection attempt...');
-      
+
       // Check if auto-reconnect is enabled
       if (!await isEnabled()) {
-        debugPrint('🔄 [AUTO-RECONNECT] Auto-reconnect is disabled, skipping reconnection');
+        debugPrint(
+            '🔄 [AUTO-RECONNECT] Auto-reconnect is disabled, skipping reconnection');
         developer.log(
           'Auto-reconnect is disabled, skipping reconnection',
           name: 'mushpi.auto_reconnect',
@@ -200,7 +203,8 @@ class AutoReconnectService {
       debugPrint('  Farm ID: $farmId');
 
       if (deviceId == null || deviceAddress == null) {
-        debugPrint('❌ [AUTO-RECONNECT] No last connected device found in settings');
+        debugPrint(
+            '❌ [AUTO-RECONNECT] No last connected device found in settings');
         developer.log(
           'No last connected device found',
           name: 'mushpi.auto_reconnect',
@@ -213,7 +217,8 @@ class AutoReconnectService {
         return false;
       }
 
-      debugPrint('🔄 [AUTO-RECONNECT] Attempting reconnection to device: $deviceId');
+      debugPrint(
+          '🔄 [AUTO-RECONNECT] Attempting reconnection to device: $deviceId');
       developer.log(
         'Attempting reconnection to device: $deviceId',
         name: 'mushpi.auto_reconnect',
@@ -228,7 +233,8 @@ class AutoReconnectService {
       // Start scanning for the device
       return await _scanAndConnect(deviceId, deviceAddress);
     } catch (error, stackTrace) {
-      debugPrint('❌ [AUTO-RECONNECT] Error during reconnection attempt: $error');
+      debugPrint(
+          '❌ [AUTO-RECONNECT] Error during reconnection attempt: $error');
       debugPrint('Stack trace: $stackTrace');
       developer.log(
         'Error during reconnection attempt',
@@ -237,25 +243,27 @@ class AutoReconnectService {
         stackTrace: stackTrace,
         level: 1000,
       );
-      
+
       _updateStatus(
         state: ReconnectionState.failed,
         lastError: error.toString(),
       );
-      
+
       return false;
     }
   }
 
   /// Scan for and connect to specific device
-  Future<bool> _scanAndConnect(String targetDeviceId, String targetAddress) async {
+  Future<bool> _scanAndConnect(
+      String targetDeviceId, String targetAddress) async {
     try {
-      debugPrint('🔍 [AUTO-RECONNECT] Starting scan for device: $targetDeviceId');
+      debugPrint(
+          '🔍 [AUTO-RECONNECT] Starting scan for device: $targetDeviceId');
       final bleRepository = _ref.read(bleRepositoryProvider);
-      
+
       // Check if already connected to target device
       final connectedDevice = bleRepository.connectedDevice;
-      if (connectedDevice != null && 
+      if (connectedDevice != null &&
           connectedDevice.remoteId.toString() == targetDeviceId) {
         debugPrint('✅ [AUTO-RECONNECT] Already connected to target device');
         developer.log(
@@ -267,19 +275,23 @@ class AutoReconnectService {
       }
 
       // Start scanning
-      debugPrint('🔍 [AUTO-RECONNECT] Starting BLE scan (10 second timeout)...');
+      debugPrint(
+          '🔍 [AUTO-RECONNECT] Starting BLE scan (10 second timeout)...');
       _updateStatus(state: ReconnectionState.scanning);
-      
+
       BluetoothDevice? targetDevice;
       final scanCompleter = Completer<BluetoothDevice?>();
-      
+
       final scanSubscription = bleRepository.scanResultsStream.listen(
         (results) {
-          debugPrint('🔍 [AUTO-RECONNECT] Scan results: ${results.length} device(s)');
+          debugPrint(
+              '🔍 [AUTO-RECONNECT] Scan results: ${results.length} device(s)');
           for (final result in results) {
-            debugPrint('  📱 Device: ${result.device.platformName} (${result.device.remoteId})');
+            debugPrint(
+                '  📱 Device: ${result.device.platformName} (${result.device.remoteId})');
             if (result.device.remoteId.toString() == targetDeviceId) {
-              debugPrint('  ✅ FOUND TARGET DEVICE: ${result.device.platformName}');
+              debugPrint(
+                  '  ✅ FOUND TARGET DEVICE: ${result.device.platformName}');
               developer.log(
                 'Found target device: ${result.device.platformName}',
                 name: 'mushpi.auto_reconnect',
@@ -330,16 +342,18 @@ class AutoReconnectService {
       }
 
       // Attempt connection
-      debugPrint('🔗 [AUTO-RECONNECT] Target device found, attempting connection...');
+      debugPrint(
+          '🔗 [AUTO-RECONNECT] Target device found, attempting connection...');
       _updateStatus(state: ReconnectionState.connecting);
-      
+
       final bleOps = _ref.read(bleOperationsProvider);
       final settingsDao = _ref.read(settingsDaoProvider);
       final farmId = await settingsDao.getLastConnectedFarmId();
-      
-      debugPrint('🔗 [AUTO-RECONNECT] Connecting to ${targetDevice!.platformName}...');
+
+      debugPrint(
+          '🔗 [AUTO-RECONNECT] Connecting to ${targetDevice!.platformName}...');
       debugPrint('  Farm ID: $farmId');
-      
+
       // Connect to the device
       await bleOps.connect(targetDevice!, farmId: farmId);
 
@@ -348,7 +362,7 @@ class AutoReconnectService {
         'Successfully reconnected to device',
         name: 'mushpi.auto_reconnect',
       );
-      
+
       _updateStatus(state: ReconnectionState.connected);
       return true;
     } catch (error, stackTrace) {
@@ -361,12 +375,12 @@ class AutoReconnectService {
         stackTrace: stackTrace,
         level: 1000,
       );
-      
+
       _updateStatus(
         state: ReconnectionState.failed,
         lastError: error.toString(),
       );
-      
+
       return false;
     }
   }
@@ -425,7 +439,7 @@ class AutoReconnectService {
     }
 
     final delay = _retryDelays[attemptNumber];
-    
+
     developer.log(
       'Scheduling reconnection attempt ${attemptNumber + 1}/$_maxRetries '
       'in ${delay.inSeconds}s',
@@ -473,8 +487,9 @@ class AutoReconnectService {
     String? deviceAddress,
   }) {
     final currentStatus = _ref.read(reconnectionStatusProvider);
-    
-    _ref.read(reconnectionStatusProvider.notifier).state = currentStatus.copyWith(
+
+    _ref.read(reconnectionStatusProvider.notifier).state =
+        currentStatus.copyWith(
       state: state,
       attemptCount: attemptCount,
       lastError: lastError,
@@ -500,7 +515,7 @@ class AutoReconnectService {
       'Disposing auto-reconnect service',
       name: 'mushpi.auto_reconnect',
     );
-    
+
     _cancelReconnect();
   }
 }
