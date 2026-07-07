@@ -1,3 +1,5 @@
+// ignore_for_file: unused_element, unused_field, prefer_final_fields, unused_import
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +20,13 @@ import 'screens/settings_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/environmental_chart_screen.dart';
 import 'widgets/main_scaffold.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'core/routing/go_router_refresh_stream.dart';
+import 'providers/auth_provider.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/auth/register_screen.dart';
 
 /// Main application widget with theme and routing configuration.
 class MushPiApp extends ConsumerStatefulWidget {
@@ -45,12 +54,12 @@ class _MushPiAppState extends ConsumerState<MushPiApp> {
     // This ensures farms show as "Online" when their MushPi devices are connected
     ref.read(bleConnectionManagerProvider);
 
-    // Initialize sensor data listener to automatically save BLE readings to database
-    // This captures environmental data from BLE notifications and stores it
+    // // Initialize sensor data listener to automatically save BLE readings to database
+    // // This captures environmental data from BLE notifications and stores it
     ref.read(sensorDataListenerProvider);
 
-    // Initialize auto-reconnect service (only once)
-    // Attempts to reconnect to last connected device on app startup
+    // // Initialize auto-reconnect service (only once)
+    // // Attempts to reconnect to last connected device on app startup
     if (!_autoReconnectInitialized) {
       _autoReconnectInitialized = true;
       _initializeAutoReconnect();
@@ -113,13 +122,45 @@ class _MushPiAppState extends ConsumerState<MushPiApp> {
 
 /// Router configuration provider
 final routerProvider = Provider<GoRouter>((ref) {
+  final authRepository = ref.watch(authRepositoryProvider);
+
   return GoRouter(
     initialLocation: '/',
     debugLogDiagnostics: true,
-    // Expose navigator observers so feature screens can react to navigation
-    // events (e.g., StageScreen refresh on didPopNext). RouteObserver is
-    // lightweight and does not block other navigation concerns.
+
+    // Refresh router whenever authentication state changes
+    refreshListenable: GoRouterRefreshStream(
+      authRepository.authStateChanges,
+    ),
+
     observers: [routeObserver],
+
+    redirect: (context, state) {
+      final user = authRepository.currentUser;
+
+      final isLoggedIn = user != null;
+
+      final isLoggingIn = state.matchedLocation == '/login' ||
+          state.matchedLocation == '/register';
+
+      // Allow splash screen to display on startup
+      if (state.matchedLocation == '/') {
+        return null;
+      }
+
+      // User is not authenticated
+      if (!isLoggedIn && !isLoggingIn) {
+        return '/login';
+      }
+
+      // User is already authenticated
+      if (isLoggedIn && isLoggingIn) {
+        return '/farms';
+      }
+
+      return null;
+    },
+
     routes: [
       // Splash screen
       GoRoute(
@@ -128,13 +169,34 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SplashScreen(),
       ),
 
-      // Main app with bottom navigation
+      // ===========================
+      // Authentication
+      // ===========================
+
+      GoRoute(
+        path: '/login',
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+
+      GoRoute(
+        path: '/register',
+        name: 'register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+
+      // ===========================
+      // Main App
+      // ===========================
+
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return MainScaffold(navigationShell: navigationShell);
+          return MainScaffold(
+            navigationShell: navigationShell,
+          );
         },
         branches: [
-          // Farms tab
+          // Farms
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -142,13 +204,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 name: 'farms',
                 builder: (context, state) => const HomeScreen(),
                 routes: [
-                  // // Device scan screen
-                  // GoRoute(
-                  //   path: 'history',
-                  //   name: 'history',
-                  //   builder: (context, state) => const HistoryScreen(),
-                  // ),
-                  // History screen
                   GoRoute(
                     path: 'history',
                     name: 'history',
@@ -159,7 +214,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
 
-          // Monitoring tab
+          // Monitoring
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -167,7 +222,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 name: 'monitoring',
                 builder: (context, state) => const MonitoringScreen(),
                 routes: [
-                  // Environmental charts screen
                   GoRoute(
                     path: 'charts',
                     name: 'environmental-charts',
@@ -179,7 +233,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
 
-          // Control tab
+          // Control
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -190,7 +244,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
 
-          // Stage tab
+          // Stage
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -201,7 +255,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
 
-          // Settings tab
+          // Settings
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -214,35 +268,44 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      // Farm detail screen (outside bottom nav)
+      // Farm Details
       GoRoute(
         path: '/farm/:id',
         name: 'farm-detail',
         builder: (context, state) {
           final farmId = state.pathParameters['id']!;
-          return FarmDetailScreen(farmId: farmId);
+          return FarmDetailScreen(
+            farmId: farmId,
+          );
         },
         routes: [
           GoRoute(
             path: 'scan',
             name: 'scan',
-            builder:(context, state) {
+            builder: (context, state) {
               final farmId = state.pathParameters['id']!;
-              return DeviceScanScreen(farmId: farmId);
+              return DeviceScanScreen(
+                farmId: farmId,
+              );
             },
-          )
-        ]
+          ),
+        ],
       ),
     ],
 
-    // Error handling
     errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(title: const Text('Error')),
+      appBar: AppBar(
+        title: const Text('Error'),
+      ),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, size: 64, color: Colors.red),
+            const Icon(
+              Icons.error_outline,
+              size: 64,
+              color: Colors.red,
+            ),
             const SizedBox(height: 16),
             Text(
               'Page not found',
@@ -251,7 +314,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             const SizedBox(height: 8),
             Text(
               state.uri.toString(),
-              style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(

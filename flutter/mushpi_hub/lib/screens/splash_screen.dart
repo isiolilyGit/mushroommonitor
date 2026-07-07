@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/app_state_provider.dart';
 import '../providers/farms_provider.dart';
+import '../providers/auth_provider.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
 
 /// Splash screen shown during app initialization.
 ///
@@ -57,27 +60,43 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     _initializeApp();
   }
 
+  Future<User?> _waitForAuthState() async {
+    final repository = ref.read(authRepositoryProvider);
+
+    // If Firebase has already restored the user, return immediately.
+    if (repository.currentUser != null) {
+      return repository.currentUser;
+    }
+
+    // Otherwise wait for the first auth state event.
+    return repository.authStateChanges.first;
+  }
+
   Future<void> _initializeApp() async {
     try {
-      // Watch app initialization
+      // Existing app initialization
       await ref.read(appInitializationProvider.future);
 
-      // Wait minimum time for splash screen
+      // Keep splash visible briefly for branding
       await Future.delayed(const Duration(seconds: 2));
 
-      // Check if we have any farms
-      final farms = await ref.read(allFarmsProvider.future);
+      // Wait until Firebase finishes restoring the auth session
+      final user = await _waitForAuthState();
 
       if (!mounted) return;
 
-      // Navigate to appropriate screen
-      if (farms.isEmpty) {
-        // No farms, go to farms tab (will show empty state)
-        context.go('/farms');
-      } else {
-        // Has farms, go to farms tab
-        context.go('/farms');
+      // No authenticated user → login
+      if (user == null) {
+        context.go('/login');
+        return;
       }
+
+      // Authenticated user → continue with app initialization
+      await ref.read(allFarmsProvider.future);
+
+      if (!mounted) return;
+
+      context.go('/farms');
     } catch (e, stack) {
       developer.log(
         'Splash screen initialization error',
@@ -89,7 +108,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
       if (!mounted) return;
 
-      // Show error and navigate to home anyway
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Initialization error: ${e.toString()}'),
@@ -98,8 +116,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       );
 
       await Future.delayed(const Duration(seconds: 1));
+
       if (!mounted) return;
-      context.go('/farms');
+
+      // Fall back to login on startup errors
+      context.go('/login');
     }
   }
 
@@ -156,10 +177,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       // App name
                       Text(
                         'MushPi',
-                        style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.displaySmall?.copyWith(
+                                  color: colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
                       ),
 
                       const SizedBox(height: 8),
